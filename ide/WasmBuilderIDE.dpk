@@ -1,0 +1,19 @@
+﻿package WasmBuilderIDE;
+
+{$DESCRIPTION 'WasmBuilder - WASM Library project'}
+{$DESIGNONLY}
+{$IMPLICITBUILD OFF}
+
+requires
+  rtl,
+  vcl,
+  designide;
+
+contains
+  WB.Options in '..\src\WB.Options.pas',
+  WB.BuildCommand in 'WB.BuildCommand.pas',
+  WB.ProjectTemplate in 'WB.ProjectTemplate.pas',
+  WB.OptionsForm in 'WB.OptionsForm.pas',
+  WB.Wizard in 'WB.Wizard.pas';
+
+end.

@@ -1,0 +1,40 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup>
+        <ProjectGuid>{8FC81DDE-B137-4381-90D0-DBB70D274B02}</ProjectGuid>
+        <MainSource>calculator.dpr</MainSource>
+        <ProjectVersion>20.3</ProjectVersion>
+        <FrameworkType>None</FrameworkType>
+        <Base>True</Base>
+        <AppType>Library</AppType>
+        <Config Condition="'$(Config)'==''">Release</Config>
+        <Platform Condition="'$(Platform)'==''">Win64</Platform>
+        <TargetedPlatforms>3</TargetedPlatforms>
+        <WASMBUILDER Condition="'$(WASMBUILDER)'==''">$(MSBuildProjectDirectory)\..\..\..\bin</WASMBUILDER>
+    </PropertyGroup>
+    <PropertyGroup>
+        <GenDll>true</GenDll>
+        <SanitizedProjectName>calculator</SanitizedProjectName>
+        <DCC_Namespace>System;Winapi;$(DCC_Namespace)</DCC_Namespace>
+        <DCC_ExeOutput>.\output</DCC_ExeOutput>
+        <DCC_DcuOutput>.\output\dcu</DCC_DcuOutput>
+        <PostBuildEvent>"$(WASMBUILDER)\WasmBuild.exe" "calculator.dpr" -o output &amp;&amp; xcopy /Y /I /Q output\calculator.wasm.js ..\..\prebuilt\delphi\ &amp;&amp; powershell -NoProfile -ExecutionPolicy Bypass -File ..\..\build.ps1</PostBuildEvent>
+        <PostBuildEventIgnoreExitCode>false</PostBuildEventIgnoreExitCode>
+    </PropertyGroup>
+    <ItemGroup>
+        <DelphiCompile Include="$(MainSource)">
+            <MainSource>MainSource</MainSource>
+        </DelphiCompile>
+        <BuildConfiguration Include="Base"><Key>Base</Key></BuildConfiguration>
+        <BuildConfiguration Include="Release"><Key>Cfg_1</Key><CfgParent>Base</CfgParent></BuildConfiguration>
+    </ItemGroup>
+    <ProjectExtensions>
+        <Borland.Personality>Delphi.Personality.12</Borland.Personality>
+        <Borland.ProjectType>Library</Borland.ProjectType>
+        <BorlandProject>
+            <Delphi.Personality><Source><Source Name="MainSource">calculator.dpr</Source></Source></Delphi.Personality>
+            <Platforms><Platform value="Win32">True</Platform><Platform value="Win64">True</Platform></Platforms>
+        </BorlandProject>
+        <ProjectFileVersion>12</ProjectFileVersion>
+    </ProjectExtensions>
+    <Import Project="$(BDS)\Bin\CodeGear.Delphi.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Delphi.Targets')"/>
+</Project>

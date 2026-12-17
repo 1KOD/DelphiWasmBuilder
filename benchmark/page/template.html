@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WASM Benchmark</title>
+<meta name="description" content="WebAssembly tests that run the same code in C++, C#, Delphi and JavaScript in your browser and compare the speed.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%231b3fd8'/%3E%3Cpath d='M3 11h3M3 8h7M3 5h10' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
+<style>/*{{css/style.css}}*/</style>
+</head>
+<body>
+<header>
+  <div class="orta">
+    <h1>WASM Benchmark</h1>
+    <p>The same algorithms written in four languages: C++, C#, Delphi and JavaScript. The tests run in your browser, not on a server.</p>
+    <ul id="motorlar" aria-label="Engines"></ul>
+  </div>
+</header>
+
+<nav><div class="orta" id="sekmeler" role="tablist" aria-label="Tests"></div></nav>
+
+<main class="orta" id="paneller"></main>
+
+<footer>
+  <div class="orta">
+    <h2>Reading the results</h2>
+    <ul>
+      <li>Results depend on the computer and the browser. Compare only results measured on the same device.</li>
+      <li>Differences below 3% count as measurement noise and are shown as “tie”.</li>
+      <li>If an engine is unexpectedly slow, repeat the test. The operating system may have moved the work to a slow core.</li>
+      <li>Close other tabs while measuring, and plug in your laptop.</li>
+    </ul>
+    <p id="ortam"></p>
+  </div>
+</footer>
+
+<script>/*{{js/core.js}}*/</script>
+<script>/*{{js/js-engine.js}}*/</script>
+<!--{{testler}}-->
+<script>Bench.baslat();</script>
+
+<!--{{gomulu dosyalar}}-->
+<script type="text/plain" id="delphi-yukleyici">/*{{delphi/calculator.wasm.js}}*/</script>
+<script type="module">/*{{js/engines.js}}*/</script>
+</body>
+</html>

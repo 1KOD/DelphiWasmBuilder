@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- JSExport / JSImport kaynak üreticisi için gerekli -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- ===== İndirme boyutunu / açılış süresini küçültme ===== -->
+    <!-- Kültür verisi (ICU, ~1,2 MB) yüklenmez; kod zaten InvariantCulture kullanıyor -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Saat dilimi verisi yüklenmez -->
+    <InvariantTimezone>true</InvariantTimezone>
+  </PropertyGroup>
+
+  <!-- Release yayınında (dotnet publish -c Release) kullanılmayan kodu at -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <!-- Hata mesajı metinleri yerine kaynak anahtarları kullanılır (daha küçük CoreLib) -->
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <!-- .wasm içine derleyen bilgisayarın klasör yolu yazılmasın -->
+    <DebugType>none</DebugType>
+    <DebuggerSupport>false</DebuggerSupport>
+    <EventSourceSupport>false</EventSourceSupport>
+
+    <!-- AOT: C# kodu yorumlayıcı yerine gerçek WebAssembly makine koduna derlenir.
+         Canvas testinde C# ~3,3 kat hızlandı (14 -> 46 FPS); bedeli ~+650 KB indirme ve daha uzun publish.
+         Kapatmak için: dotnet publish -c Release -p:RunAOTCompilation=false -->
+    <RunAOTCompilation Condition="'$(RunAOTCompilation)' == ''">true</RunAOTCompilation>
+    <!-- AOT sonrası artık gerekmeyen IL gövdelerini at: daha küçük ve decompile etmesi daha zor -->
+    <WasmStripILAfterAOT>true</WasmStripILAfterAOT>
+  </PropertyGroup>
+
+</Project>

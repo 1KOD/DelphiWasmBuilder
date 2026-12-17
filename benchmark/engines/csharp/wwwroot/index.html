@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wasm.Calculator (tek başına)</title>
+    <style>
+        body { font-family: system-ui, sans-serif; max-width: 420px; margin: 40px auto; }
+        label, input, button { display: block; margin-top: 8px; }
+        input { width: 100%; padding: 6px; }
+        #result { margin-top: 16px; padding: 10px; background: #e7f5fb; border-radius: 6px; }
+    </style>
+</head>
+<body>
+    <h1>WebAssembly ile Toplama</h1>
+    <p>Bu sayfa Wasm.Calculator projesi tek başına çalıştırıldığında (debug) açılır.</p>
+
+    <label for="number1">1. Sayı</label>
+    <input id="number1" type="number" step="any" value="5" />
+
+    <label for="number2">2. Sayı</label>
+    <input id="number2" type="number" step="any" value="7" />
+
+    <button type="button" disabled
+            data-wasm-calc
+            data-first="number1"
+            data-second="number2"
+            data-result="result">Topla</button>
+    <small id="wasm-status">WASM yükleniyor…</small>
+
+    <div id="result">Sonuç burada görünecek.</div>
+
+    <script type="module" src="./calc/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Derleme çıktıları
+/bin/
+dcu/
+*.dcu
+output/
+
+# Delphi IDE'nin kişisel dosyaları
+__history/
+__recovery/
+*.dproj.local
+*.identcache
+
+# Kıyas sayfasının C# motoru: benchmark\build.ps1 -CSharp üretir
+/benchmark/engines/csharp/bin/
+/benchmark/engines/csharp/obj/
+/benchmark/prebuilt/csharp/

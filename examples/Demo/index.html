@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delphi WebAssembly Demo</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --back: light-dark(#fff, #14171c); --card: light-dark(#f5f7fa, #1d2128); --line: light-dark(#d8dde5, #363c47);
+    --text: light-dark(#1b2029, #e7eaef); --dim: light-dark(#5b6472, #9ea7b5); --main: light-dark(#b3202f, #ff8a94);
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header, main { max-width: 1120px; margin: 0 auto; padding: 1.5rem 1rem; }
+  header { padding-bottom: 0; }
+  h1 { margin: 0; font-size: 2rem; line-height: 1.2; }
+  header p { margin: .4rem 0 0; color: var(--dim); max-width: 70ch; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 1rem; align-items: start; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  h2 { margin: 0; font-size: 1.15rem; }
+  section > p { margin: .2rem 0 .8rem; color: var(--dim); font-size: .92rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin: .5rem 0; }
+  label { display: grid; gap: .15rem; font-size: .85rem; color: var(--dim); }
+  label.check { display: flex; align-items: center; gap: .4rem; font-size: 1rem; color: inherit; }
+  input, select, textarea, button { font: inherit; color: inherit; background: var(--back); border: 1px solid var(--line); border-radius: 5px; padding: .35rem .6rem; }
+  input.short { width: 6.5rem; }
+  .wide { flex: 1 1 12rem; }
+  .wide input, textarea { width: 100%; }
+  textarea { display: block; resize: vertical; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--main); }
+  :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+  pre, output { display: block; margin: .6rem 0 0; font: 14px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre:empty, output:empty { display: none; }
+  progress { width: 100%; }
+  canvas, img { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 5px; margin-top: .6rem; background: #000; }
+  .scroll { max-height: 15rem; overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: .2rem .4rem; border-bottom: 1px solid var(--line); }
+  dialog { border: 1px solid var(--line); border-radius: 8px; color: inherit; background: var(--back); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Delphi WebAssembly Demo</h1>
+  <p>Everything on this page is calculated by Delphi code that was compiled to WebAssembly. The same units run in the desktop program.</p>
+  <div class="row">
+    <label>Language of Pascal (wasm.locale)
+      <select id="language">
+        <option value="">Language of the browser</option>
+        <option>en-US</option><option>en-GB</option><option>de-DE</option><option>fr-FR</option>
+        <option>es-ES</option><option>pt-BR</option><option>tr-TR</option><option>ja-JP</option>
+      </select></label>
+    <span id="status" role="status">Loading...</span>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Pascal runs the page</h2>
+    <p>The click handlers are anonymous methods in Browser.pas. They read and write the page, and wait for its answers.</p>
+    <div class="row">
+      <label class="wide">Expression <input id="expression" value="2 * (3 + 4) ^ 2 / sqrt(16)"></label>
+      <button id="calculate">Calculate</button>
+    </div>
+    <output id="calculated"></output><output id="count"></output>
+    <div class="row">
+      <label class="wide">Name <input id="name" value="Ada"></label>
+      <button id="hello">Say hello</button>
+    </div>
+    <div class="row">
+      <label>Record <input id="record" class="short" value="5"></label>
+      <button id="delete">Delete on the server</button>
+      <button id="downloadAll">Download 4 files</button>
+    </div>
+    <progress id="progress" max="100" value="0" aria-label="Download progress"></progress>
+    <output id="deleted"></output><output id="downloaded"></output>
+  </section>
+
+  <section>
+    <h2>Orders</h2>
+    <p>Classes, lists and an interface travel as copies. Saved orders stay in the memory of Pascal.</p>
+    <div class="row">
+      <label class="wide">Product <input id="product" value="Coffee mug"></label>
+      <label>Quantity <input id="quantity" class="short" type="number" value="2"></label>
+      <label>Price <input id="price" class="short" type="number" step="0.01" value="12.50"></label>
+      <button id="addLine">Add</button>
+    </div>
+    <div class="row">
+      <label class="check"><input id="loyal" type="checkbox"> Customer has 150 points</label>
+      <button id="complete">Complete</button>
+      <button id="save">Save</button>
+      <button id="newOrder">New order</button>
+    </div>
+    <pre id="order"></pre><pre id="saved"></pre>
+  </section>
+
+  <section>
+    <h2>Text</h2>
+    <p>Dictionary, enumerated types and JSON.</p>
+    <textarea id="text" rows="4" aria-label="Text">The quick brown fox jumps over the lazy dog. The dog sleeps, the fox does not!</textarea>
+    <div class="row">
+      <button id="analyze">Analyze</button>
+      <button id="words">Top words</button>
+      <select id="letterCase" aria-label="Letter case"></select>
+      <button id="change">Change case</button>
+      <button id="csv">CSV to JSON</button>
+    </div>
+    <pre id="textResult" class="scroll"></pre>
+  </section>
+
+  <section>
+    <h2>Loan plan</h2>
+    <p>An array of records with Currency and TDate.</p>
+    <div class="row">
+      <label>Amount <input id="amount" class="short" type="number" value="12000"></label>
+      <label>Rate, % a year <input id="rate" class="short" type="number" step="0.1" value="6.5"></label>
+      <label>Months <input id="months" class="short" type="number" value="24"></label>
+      <button id="loan">Calculate</button>
+    </div>
+    <output id="loanError"></output>
+    <div class="scroll"><table id="plan"></table></div>
+  </section>
+
+  <section>
+    <h2>Dates</h2>
+    <p>TDate and TDateTime are Date objects, an empty date is null.</p>
+    <div class="row">
+      <label>Birth <input id="birth" type="date" value="1995-02-14"></label>
+      <button id="age">Age</button>
+      <button id="sample">Formats of this language</button>
+      <button id="weekdays">Working days of this month</button>
+    </div>
+    <pre id="dateResult"></pre>
+  </section>
+
+  <section>
+    <h2>Files</h2>
+    <p>A chosen file becomes TStream or TBytes. It stays on this computer.</p>
+    <div class="row">
+      <label class="wide">File <input id="file" type="file"></label>
+    </div>
+    <div class="row">
+      <button id="inspect">Checksums</button>
+      <button id="hex">Hex dump</button>
+      <button id="scramble">Scramble and download</button>
+    </div>
+    <pre id="fileResult" class="scroll"></pre>
+  </section>
+
+  <section>
+    <h2>Fractal</h2>
+    <p>Pascal calculates the picture and returns it as a BMP file.</p>
+    <div class="row">
+      <label class="wide">Zoom <input id="zoom" type="range" min="0" max="10" step="0.1" value="0"></label>
+    </div>
+    <img id="fractal" width="480" height="300" alt="Mandelbrot set">
+    <output id="fractalTime"></output>
+  </section>
+
+  <section>
+    <h2>Game of Life</h2>
+    <p>Each generation goes to Pascal and back as bytes.</p>
+    <div class="row">
+      <button id="play">Start</button>
+      <button id="shuffle">New cells</button>
+      <span id="lifeTime"></span>
+    </div>
+    <canvas id="life" width="160" height="100"></canvas>
+  </section>
+
+  <section>
+    <h2>Sudoku</h2>
+    <p>Records with methods and recursion. A dot is an empty cell.</p>
+    <textarea id="puzzle" rows="9" aria-label="Sudoku" spellcheck="false" style="font: 18px/1.3 ui-monospace, Consolas, monospace; letter-spacing: .3em">53..7....
+6..195...
+.98....6.
+8...6...3
+4..8.3..1
+7...2...6
+.6....28.
+...419..5
+....8..79</textarea>
+    <div class="row"><button id="solve">Solve</button><button id="primes">Count primes to 5 million</button></div>
+    <output id="solved"></output>
+  </section>
+
+  <section>
+    <h2>Every type</h2>
+    <p>An object with every supported type goes to JavaScript and back. Pascal compares it down to the last bit.</p>
+    <div class="row">
+      <button id="random">Random data</button>
+      <button id="compare">Send back</button>
+      <button id="modify">Change and send back</button>
+    </div>
+    <pre id="difference"></pre><pre id="data" class="scroll"></pre>
+  </section>
+</main>
+
+<dialog id="question">
+  <form method="dialog">
+    <p id="questionText"></p>
+    <button value="yes">Yes</button> <button value="no">No</button>
+  </form>
+</dialog>
+
+<script src="output/DelphiWasmDemo.wasm.js"></script>
+<script>
+  const get = id => document.getElementById(id);
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+
+  // The functions that Browser.pas imports with [JSImport('app....')]
+  window.app = {
+    onClick: (id, handler) => get(id).addEventListener("click", handler),
+    read: id => get(id).value,
+    write: (id, text) => { get(id).textContent = text; },
+    progress: percent => { get("progress").value = percent; },
+
+    // Pascal waits for these (Wasm.Method.Async)
+    confirm: question => new Promise(answer => {
+      const dialog = get("question");
+      get("questionText").textContent = question;
+      dialog.returnValue = "";
+      dialog.onclose = () => answer(dialog.returnValue === "yes");
+      dialog.showModal();
+    }),
+    deleteRecord: async id => { // in a real program: await fetch(...)
+      await wait(600);
+      if (id <= 0) throw new Error(`There is no record ${id}`);
+      return 41;
+    },
+    download: async name => {
+      await wait(350);
+      return `Content of ${name}`;
+    }
+  };
+
+  wasm.ready(() => {
+    const { methods, models, enums } = wasm;
+    methods.Start(); // Pascal connects the buttons of the first section
+
+    // Writes the result of an action, or the message of the Pascal exception
+    const run = (button, output, action) => {
+      get(button).onclick = async () => {
+        try {
+          const result = await action();
+          if (result !== undefined) get(output).textContent = result;
+        } catch (error) {
+          get(output).textContent = error.message;
+        }
+      };
+    };
+    const date = d => d === null ? "none" : d.toLocaleDateString(wasm.locale);
+    const show = v => typeof v === "bigint" ? `${v}n`
+      : v instanceof Date ? v.toLocaleString(wasm.locale)
+      : v instanceof Uint8Array ? `Uint8Array[${v.join(", ")}]`
+      : Array.isArray(v) ? `[${v.map(show).join(", ")}]`
+      : v !== null && typeof v === "object" ? `{ ${Object.entries(v).map(([k, x]) => `${k}: ${show(x)}`).join(", ")} }`
+      : JSON.stringify(v);
+    const list = v => Object.entries(v).map(([k, x]) => `${k}: ${show(x)}`).join("\n");
+
+    // Orders: wasm.models.TOrder has the values of the Pascal constructor
+    let order = methods.SampleOrder();
+    const showOrder = () => { get("order").textContent = methods.OrderSummary(order); };
+    const showSaved = () => {
+      get("saved").textContent = methods.SavedOrders()
+        .map(o => `Saved order ${o.Number}: ${o.Lines.length} lines, ${o.Total.toFixed(2)}`).join("\n");
+    };
+    run("addLine", "order", () => {
+      const line = new models.TOrderLine();
+      line.Product.Name = get("product").value;
+      line.Product.Price = Number(get("price").value);
+      line.Quantity = Number(get("quantity").value);
+      const changed = new models.TOrder();
+      Object.assign(changed, order, { Lines: [...order.Lines, line], DeliveryDay: null });
+      get("order").textContent = methods.OrderSummary(changed); // Pascal checks the values
+      order = changed;
+    });
+    run("complete", "order", () => {
+      // ICustomer is an interface; a plain object is enough
+      order = methods.CompleteOrder(order, { Name: "Ada", Points: get("loyal").checked ? 150 : 0 });
+      showOrder();
+    });
+    run("save", "saved", () => { order.Number = methods.SaveOrder(order); showSaved(); });
+    run("newOrder", "order", () => { order = new models.TOrder(); showOrder(); });
+
+    // Text
+    for (const name of Object.keys(enums.TLetterCase)) get("letterCase").append(new Option(name));
+    run("analyze", "textResult", () => list(methods.AnalyzeText(get("text").value)));
+    run("words", "textResult", () => methods.TopWords(get("text").value).map(w => `${w.Word}: ${w.Count}`).join("\n"));
+    run("change", "textResult", () => methods.ChangeCase(get("text").value, get("letterCase").value));
+    run("csv", "textResult", () => methods.CsvToJson("name,age,city\nMaria,34,Lisbon\nKenji,27,Osaka"));
+
+    // Loan
+    run("loan", "loanError", () => {
+      get("plan").replaceChildren();
+      const plan = methods.LoanPlan(Number(get("amount").value), Number(get("rate").value),
+        Number(get("months").value), methods.Today());
+      const money = v => v.toLocaleString(wasm.locale, { minimumFractionDigits: 2 });
+      const row = (tag, cells) => {
+        const tr = get("plan").insertRow();
+        for (const cell of cells) tr.append(Object.assign(document.createElement(tag), { textContent: cell }));
+      };
+      row("th", ["", "Due", "Amount", "Interest", "Principal", "Balance"]);
+      for (const p of plan) row("td", [p.Number, date(p.Due), money(p.Amount), money(p.Interest), money(p.Principal), money(p.Balance)]);
+      return "";
+    });
+
+    // Dates
+    run("age", "dateResult", () => {
+      const a = methods.AgeOf(get("birth").value || null);
+      return `${a.Years} years, ${a.Months} months, ${a.Days} days\n${a.DaysToBirthday} days to the next birthday`;
+    });
+    run("sample", "dateResult", () => methods.LocaleSample());
+    run("weekdays", "dateResult", () => {
+      const today = methods.Today(), d = enums.TWeekday;
+      // A set is a number with one bit per value
+      const days = [d.Monday, d.Tuesday, d.Wednesday, d.Thursday, d.Friday].reduce((set, day) => set | 1 << day, 0);
+      const found = methods.DaysOfMonth(today.getFullYear(), today.getMonth() + 1, days);
+      return `${found.length} working days: ${found.map(x => x.getDate()).join(", ")}`;
+    });
+
+    // Files
+    const withFile = action => async () => {
+      const file = get("file").files[0];
+      if (!file) return "Choose a file first";
+      return action(new Uint8Array(await file.arrayBuffer()), file.name);
+    };
+    run("inspect", "fileResult", withFile(bytes => list(methods.InspectFile(bytes))));
+    run("hex", "fileResult", withFile(bytes => methods.HexDump(bytes)));
+    run("scramble", "fileResult", withFile((bytes, name) => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([methods.Scramble(bytes, "secret")]));
+      link.download = "scrambled-" + name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      return "Scramble the result again to get the original back";
+    }));
+
+    // Fractal
+    let picture = "";
+    const draw = () => {
+      const start = performance.now();
+      const bmp = methods.FractalImage(480, 300, 2 ** Number(get("zoom").value));
+      get("fractalTime").textContent = `${(performance.now() - start).toFixed(1)} ms in Pascal`;
+      URL.revokeObjectURL(picture);
+      get("fractal").src = picture = URL.createObjectURL(new Blob([bmp], { type: "image/bmp" }));
+    };
+    get("zoom").oninput = draw;
+    draw();
+
+    // Game of Life
+    const board = get("life"), context = board.getContext("2d");
+    let cells = methods.RandomCells(board.width, board.height), playing = false;
+    const paint = () => {
+      const image = context.createImageData(board.width, board.height);
+      new Uint32Array(image.data.buffer).set(Array.from(cells, alive => alive ? 0xff6f5cff : 0xff201a16));
+      context.putImageData(image, 0, 0);
+    };
+    const step = () => {
+      if (!playing) return;
+      const start = performance.now();
+      cells = methods.NextGeneration(cells, board.width);
+      get("lifeTime").textContent = `${(performance.now() - start).toFixed(2)} ms`;
+      paint();
+      requestAnimationFrame(step);
+    };
+    get("play").onclick = () => {
+      playing = !playing;
+      get("play").textContent = playing ? "Stop" : "Start";
+      step();
+    };
+    get("shuffle").onclick = () => { cells = methods.RandomCells(board.width, board.height); paint(); };
+    paint();
+
+    // Sudoku and primes
+    run("solve", "solved", () => {
+      const start = performance.now();
+      get("puzzle").value = methods.SolveSudoku(get("puzzle").value);
+      return `Solved in ${(performance.now() - start).toFixed(1)} ms`;
+    });
+    run("primes", "solved", () => {
+      const r = methods.CountPrimes();
+      return `${r.Count} primes, the largest is ${r.Largest} (${r.Milliseconds.toFixed(1)} ms)`;
+    });
+
+    // Every type
+    let data = null;
+    const randomize = () => {
+      data = methods.RandomData();
+      get("difference").textContent = "";
+      get("data").textContent = list(data);
+    };
+    const compare = sent => {
+      const found = methods.CompareData(sent);
+      return found.length ? found.join("\n") : "Nothing changed on the way";
+    };
+    run("random", "data", randomize);
+    run("compare", "difference", () => { if (!data) randomize(); return compare(data); });
+    run("modify", "difference", () => {
+      if (!data) randomize();
+      const copy = methods.EchoData(data);
+      copy.StringValue += "!";
+      copy.ClassValue.Name = "Changed";
+      return compare(copy);
+    });
+
+    // The formats of Pascal change at once; results on the page are written again
+    get("language").onchange = () => {
+      wasm.locale = get("language").value || null;
+      showOrder();
+      get("sample").click();
+    };
+
+    showOrder();
+    get("status").textContent = "Ready";
+  }).catch(error => { get("status").textContent = "Error: " + error.message; });
+</script>
+</body>
+</html>
