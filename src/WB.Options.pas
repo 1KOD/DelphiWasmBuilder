@@ -7,7 +7,7 @@ interface
 
 const
   /// <summary>WasmBuilder'ın sürümü. CHANGELOG.md ile aynı olmalıdır; kurulum programı da buradan okur</summary>
-  WASMBUILDER_VERSION = '1.0.0';
+  WASMBUILDER_VERSION = '1.1.0';
 
 type
   TWasmOptions = record

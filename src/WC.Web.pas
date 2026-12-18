@@ -338,6 +338,7 @@ const
         case "rec": {
           if (v === null || typeof v !== "object" || Array.isArray(v) || isModel(v) && v.constructor !== t.model)
             fail(at, t.n ? "a wasm.models." + t.n : "an object", v);
+          if (t.rec !== undefined) return fillRecord(t, p, v, at);
           for (const key of Object.keys(v)) {
             const f = field(t, key);
             if (!f) throw new TypeError(at + ": " + noField(t, key).message);
@@ -365,6 +366,12 @@ const
         case "dyn": return readArray(t, mem().getUint32(p, true));
         case "cls": return readObject(t, mem().getUint32(p, true));
         case "rec": {
+          if (t.rec !== undefined) return withRoom(T[t.rec], r => {
+            x.$table.get(t.get)(p, r);
+            const o = Object.create(t.model.prototype);
+            for (const f of t.f) o[f[0]] = read(T[f[2]], r + f[1]);
+            return o;
+          });
           const r = Object.create(t.model.prototype);
           for (const f of t.f) r[f[0]] = read(T[f[2]], p + f[1]);
           return r;
@@ -520,6 +527,25 @@ const
       else work(0);
     }
 
+    /// A record with properties (or private fields) is filled like an object: only the given
+    /// properties, through their setters, in the order Pascal declares them. The target is zero-filled
+    function fillRecord(t, p, v, at) {
+      const values = new Map();
+      for (const key of Object.keys(v)) {
+        const f = field(t, key);
+        if (!f) throw new TypeError(at + ": " + noField(t, key).message);
+        if (v[key] !== undefined) values.set(t.f.indexOf(f), v[key]);
+      }
+      const set = t.set && x.$table.get(t.set);
+      withRoom(T[t.rec], r => {
+        for (let i = 0; i < t.f.length; i++)
+          if (values.has(i) && t.w[i]) {
+            write(T[t.f[i][2]], r + t.f[i][1], values.get(i), at + "." + t.f[i][0]);
+            set(p, r, i);
+          }
+      });
+    }
+
     /// Pascal objects in a result that the caller owns: the object itself and the elements of
     /// arrays, lists and records, but not the objects in the properties of another object
     function owned(t, p, list) {
@@ -531,7 +557,10 @@ const
           if (t.list && hasObject(T[t.rec])) withRoom(T[t.rec], r => { x.$table.get(t.get)(o, r); owned(T[t.rec], r, list); });
           return;
         }
-        case "rec": for (const f of t.f) owned(T[f[2]], p + f[1], list); return;
+        case "rec":
+          if (t.rec !== undefined) withRoom(T[t.rec], r => { x.$table.get(t.get)(p, r); owned(T[t.rec], r, list); });
+          else for (const f of t.f) owned(T[f[2]], p + f[1], list);
+          return;
         case "arr": for (let i = 0; i < t.c; i++) owned(T[t.e], p + i * t.s, list); return;
         case "dyn": {
           const a = mem().getUint32(p, true);
@@ -549,9 +578,12 @@ const
     // new wasm.models.Name(): the values given by the Pascal constructor
     function fresh(t) {
       const before = call, stack = x.$stack.value;
+      if (t.k === "rec" && !hasObject(t)) // the getters of an empty record; no objects to follow
+        try { return withRoom(t, r => read(t, r)); } catch (e) { throw translate(e, stack, { name: "new wasm.models." + t.n }); }
       call = newCall();
       let p = 0;
       try {
+        if (t.k === "rec") return { ...withRoom(t, r => read(t, r)) }; // the getters of an empty record
         p = x.$table.get(t.make)();
         if (!t.intf) call.made.push([p, stamp(p)]);
         return { ...readObject(t, p) };
@@ -1010,7 +1042,7 @@ const
   const makeModel = t => ({ [t.n]: class {
     constructor(values) {
       for (const f of t.f) this[f[0]] = empty(T[f[2]]);
-      if (t.make && link) Object.assign(this, link.fresh(t));
+      if ((t.make || t.k === "rec" && t.rec !== undefined) && link) Object.assign(this, link.fresh(t));
       for (const key of Object.keys(values || {})) {
         const f = field(t, key);
         if (!f) throw noField(t, key);
@@ -1019,8 +1051,9 @@ const
     }
   } })[t.n];
 
+  // Classes and records with properties are copied through a record of their properties (rec)
   for (const t of T)
-    if (t.k === "cls" && !t.stream) {
+    if (t.k === "cls" && !t.stream || t.k === "rec" && t.rec !== undefined) {
       const rec = T[t.rec];
       rec.f.forEach((f, i) => f[0] = t.names[i]);
       t.f = rec.f;

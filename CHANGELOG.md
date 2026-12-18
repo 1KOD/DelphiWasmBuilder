@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- A record with properties or private fields is exchanged with JavaScript through its public fields and properties, like a class; its getters and setters run. Before, its private fields were sent and setters were skipped.
+- Test page: after a new build, remembered values of fields that no longer exist are dropped instead of failing the call.
+
 ## 1.0.0
 
 First public version.

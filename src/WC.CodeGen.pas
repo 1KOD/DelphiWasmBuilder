@@ -265,6 +265,7 @@ type
     procedure WebFail(T: TType);
     procedure CheckMake(T: TType; Seen: TList<TType>);
     function WebObject(T: TType): string;
+    function WebRecord(T: TType): string;
     function WebElem(T: TType): Integer;
     function WebType(T: TType): Integer;
     function WebName(T: TType): string;
@@ -5587,6 +5588,7 @@ procedure TCodeGen.CheckMake(T: TType; Seen: TList<TType>);
 var
   Why: string;
   F: TSym;
+  Props: TArray<TSym>;
 begin
   if Seen.Contains(T) then
     Exit;
@@ -5594,8 +5596,12 @@ begin
   case T.Kind of
     tyDynArray, tyArray: CheckMake(T.Elem, Seen);
     tyRecord:
-      for F in T.Fields do
-        CheckMake(F.Typ, Seen);
+      if FWebProps.TryGetValue(T, Props) then
+        for F in Props do
+          CheckMake(F.Typ, Seen)
+      else
+        for F in T.Fields do
+          CheckMake(F.Typ, Seen);
     tyClass, tyIntf:
       if FWebWhy.TryGetValue(T, Why) then
         FParser.Fail(FWebFor.Tok, Format('"%s" cannot be exposed to JavaScript: an object of type %s must be created ' +
@@ -5636,6 +5642,34 @@ begin
     [JsonText(IfThen(W.IsList, T.Title, WebName(T))), IfThen(T.Kind = tyIntf, 'true', 'false'),
      IfThen(W.IsList, 'true', 'false'), WebType(W.Rec), Index(W.Getter), Index(W.Setter), Index(W.Maker),
      JsonText(W.Why), string.Join(', ', Names), string.Join(', ', Writes)]);
+end;
+
+/// Özellikli kayıt (TParser.PropRecord): sınıf gibi, görünen özellikleri ara kayıt (rec)
+/// üzerinden okunur ve yazılır; getter ve setter böylece çalışır. Gizli alanlar gitmez.
+function TCodeGen.WebRecord(T: TType): string;
+var
+  W: TWebClass;
+  S: TSym;
+  Names, Writes: TArray<string>;
+
+  function Index(R: TRoutine): Integer;
+  begin
+    Result := 0;
+    if R <> nil then
+      Result := TableIndex(R);
+  end;
+
+begin
+  W := FParser.WebClass(T);
+  FWebProps.AddOrSetValue(T, W.Props);
+  for S in W.Props do
+  begin
+    Names := Names + [JsonText(S.Name)];
+    Writes := Writes + [IfThen((S.Kind = skField) or (S.Setter <> nil), '1', '0')];
+  end;
+  Result := Format('k: "rec", n: %s, b: %d, i: %d, rec: %d, get: %d, set: %d, names: [%s], w: [%s]',
+    [JsonText(WebName(T)), T.Size, TypeInfoAddr(T), WebType(W.Rec), Index(W.Getter), Index(W.Setter),
+     string.Join(', ', Names), string.Join(', ', Writes)]);
 end;
 
 /// Dizi elemanı ve kayıt alanı fonksiyon olamaz
@@ -5749,10 +5783,15 @@ begin
       begin
         if T.Vari <> 0 then
           WebFail(T);
-        for F in T.Fields do
-          Names := Names + [Format('[%s, %d, %d]', [JsonText(F.Name), F.Ofs, WebElem(F.Typ)])];
-        S := Format('k: "rec", n: %s, b: %d, i: %d, f: [%s]', [JsonText(WebName(T)), T.Size,
-          TypeInfoAddr(T), string.Join(', ', Names)]);
+        if FParser.PropRecord(T) then
+          S := WebRecord(T)
+        else
+        begin
+          for F in T.Fields do
+            Names := Names + [Format('[%s, %d, %d]', [JsonText(F.Name), F.Ofs, WebElem(F.Typ)])];
+          S := Format('k: "rec", n: %s, b: %d, i: %d, f: [%s]', [JsonText(WebName(T)), T.Size,
+            TypeInfoAddr(T), string.Join(', ', Names)]);
+        end;
       end;
   else
     WebFail(T);
@@ -6119,6 +6158,11 @@ begin
     begin
       HasFn := True;
       HasObj := True;
+      Helpers := Length(WEB_RTL);
+    end
+    else if FParser.PropRecord(T) then
+    begin
+      HasFn := True; // _Get ve _Set tablodan çağrılır
       Helpers := Length(WEB_RTL);
     end
     else if (T.Kind <> tyUntyped) and (T.IsHandle or not T.IsScalar) then

@@ -456,7 +456,7 @@ performance.mark("wasm-start");
         opening.push(v, base);
         try {
           t.f.forEach(([name, , type], i) => {
-            const ft = types[type], locked = t.k === "cls" && !t.w[i];
+            const ft = types[type], locked = t.w && !t.w[i];
             // A read-only property cannot be given, but the object or list in it can be filled
             if (locked && (ft.k !== "cls" || base[name] === null)) return;
             const c = control(ft, locked);
@@ -569,6 +569,21 @@ performance.mark("wasm-start");
     else if (isObject(v)) for (const k of Object.keys(v)) within(k, () => checkBytes(v[k]));
   }
 
+  /// A saved value without the members its type no longer has (the library was built again);
+  /// their paths are added to gone
+  function prune(v, t, path, gone) {
+    if (!t || !isObject(v)) return v;
+    if (Array.isArray(v)) return t.k === "dyn" || t.k === "arr" || t.list ? v.map((x, i) => prune(x, part(t), path + "[" + i + "]", gone)) : v;
+    if (!t.f || t.list) return v;
+    const r = {};
+    for (const [k, x] of Object.entries(v)) {
+      const f = t.f.find(f => f[0] === k) || t.f.find(f => f[0].toLowerCase() === k.toLowerCase());
+      if (f) r[k] = prune(x, types[f[2]], path + "." + f[0], gone);
+      else gone.push(path + "." + k);
+    }
+    return r;
+  }
+
   /// A parameter: e, row, read(), save() for the browser's storage, restore(saved)
   function parameter(p, doc) {
     const t = types[p.t], c = control(t), hasDefault = p.d !== undefined;
@@ -627,9 +642,17 @@ performance.mark("wasm-start");
       read: () => within(p.n, mode === "Form" ? c.read : parse),
       save: () => mode === "JSON" ? { text: text.value } : { value: slim(c.read(), t) },
       restore: s => {
-        if (s.text === undefined) return start(s.value);
-        text.value = s.text;
-        open("JSON");
+        const gone = [];
+        if (s.text === undefined) start(prune(s.value, t, p.n, gone));
+        else {
+          let v;
+          try { v = JSON.parse(s.text); } catch { } // kept as it was typed
+          v = prune(v, t, p.n, gone);
+          text.value = gone.length ? json(v, t) : s.text;
+          open("JSON");
+        }
+        if (gone.length) error.textContent = (error.textContent ? error.textContent + " " : "") +
+          "Saved values that no longer exist were dropped: " + gone.join(", ");
       }
     };
   }
@@ -823,7 +846,7 @@ performance.mark("wasm-start");
         table(["Name", "Value", "Description"], Object.entries(t.v).map(([n, v]) => [make("b", {}, n), String(v), memberDoc(t, n)]))]
       : [t.k === "cls" && !t.make ? prose("JavaScript cannot create it: " + t.why, "hint") : example("const item = new " + name + "();"),
         table(["Name", "Type", "Description"], t.f.map(([n, , type], i) => [make("b", {}, n), typeLink(types[type]),
-          [t.k === "cls" && !t.w[i] ? make("span", { className: "dim" }, types[type].k === "cls" ? "Read-only, but its contents can be given. " : "Read-only. ") : "", memberDoc(t, n)]]))];
+          [t.w && !t.w[i] ? make("span", { className: "dim" }, types[type].k === "cls" ? "Read-only, but its contents can be given. " : "Read-only. ") : "", memberDoc(t, n)]]))];
     return make("section", {}, make("h1", {}, t.n), make("p", { className: "dim" }, pas + " is " + (/^[aeiou]/.test(kind) ? "an " : "a ") + kind + " of unit " + unit + "."),
       prose(doc.text), prose(doc.remarks, "prose dim"), ...body, usedBy(t));
   }

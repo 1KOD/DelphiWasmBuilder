@@ -122,6 +122,30 @@ These cannot wait, and the compiler reports an error: constructors, destructors,
 
 `AnsiString` and `Variant` cannot be exchanged.
 
+### Records
+
+A record with only public fields is copied field by field. A record that has properties or private fields is copied like a [class](classes.md): only its public fields and properties go to JavaScript, and their getters and setters run.
+
+```pascal
+type
+  TStudent = record
+  private
+    FName: string;
+    procedure SetName(const Value: string);
+    function GetInitial: Char;
+  public
+    property Name: string read FName write SetName;   // SetName runs for a value from JavaScript
+    property Initial: Char read GetInitial;            // read-only: sent to JavaScript, ignored when given
+  end;
+```
+
+```js
+const s = wasm.methods.Check({ Name: 'Ada' });   // not { FName: 'Ada' }
+console.log(s.Name, s.Initial);
+```
+
+The properties given by JavaScript are set in the order Pascal declares them, starting from an empty record. `new wasm.models.TStudent()` has the values that the getters give for an empty record.
+
 ### Sets
 
 For a set of an enumerated type, the names are in `wasm.enums`. With `TDays = set of TDay`, the set `[Monday, Friday]` is:

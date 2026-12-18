@@ -36,7 +36,7 @@ type
     Routine: TRoutine;
   end;
 
-  /// JavaScript'e kopya olarak giden sınıf veya interface (bkz. WebClass)
+  /// JavaScript'e kopya olarak giden sınıf, interface veya özellikli kayıt (bkz. WebClass)
   TWebClass = record
     Rec: TType;                     // özellikleri taşıyan kayıt
     Props: TArray<TSym>;            // Rec'in alanlarıyla aynı sırada
@@ -380,6 +380,8 @@ type
     /// Sınıfı veya interface'i JavaScript nesnesine kopyalayan fonksiyonlar
     function WebClass(T: TType): TWebClass;
     function CanWeb(T: TType): Boolean;
+    /// Özelliği veya gizli alanı olan kullanıcı kaydı: sınıf gibi özellik özellik kopyalanır
+    function PropRecord(T: TType): Boolean;
     /// System.SysUtils'in genel değişkeni .wasm'a girdi mi
     function SysUtilsVarUsed(const Name: string): Boolean;
     /// Kütüphanenin kullanılan external fonksiyonları (bkz. ENeedImport)
@@ -2458,6 +2460,8 @@ begin
     tyRecord:
       begin
         Result := T.Vari = 0;
+        if PropRecord(T) then
+          Exit; // çevrilemeyen özelliği WebClass atlar
         if FWebSeen.Contains(T) then
           Exit; // kendi dizisini içeren kayıt
         FWebSeen.Add(T);
@@ -2470,6 +2474,24 @@ begin
   else
     Result := False;
   end;
+end;
+
+function TParser.PropRecord(T: TType): Boolean;
+var
+  S: TSym;
+  N: Integer;
+begin
+  Result := False;
+  if (T.Kind <> tyRecord) or T.IsHelper or (T.UnitFile = nil) or T.UnitFile.IsLib then
+    Exit;
+  N := 0;
+  if T.Shown <> nil then
+    for S in T.Shown do
+      if S.Kind = skField then
+        Inc(N)
+      else
+        Exit(True);
+  Result := N <> T.Fields.Count;
 end;
 
 /// TList<T>, TObjectList<T> ve TStrings (ve onlardan türeyenler): elemanın türü
@@ -2542,6 +2564,7 @@ end;
 
 /// Sınıfın görünen özelliklerini bir kayda okuyan ve oradan yazan fonksiyonlar. Pascal
 /// olarak üretilip derlenir; getter, setter ve virtual metotlar böylece kendiliğinden çalışır.
+/// Özellikli kayıt (PropRecord) da böyle kopyalanır; V adresiyle (var) gelir, _New yoktur.
 function TParser.WebClass(T: TType): TWebClass;
 var
   U: TUnitFile;
@@ -2551,7 +2574,7 @@ var
   S, Old: TSym;
   I: Integer;
   Elem: TType;
-  Fields, Reads, Writes, Text, N: string;
+  Fields, Reads, Writes, Text, N, Pass: string;
   Chain: TArray<TType>;
   Cands: TArray<TType>;
 
@@ -2573,6 +2596,8 @@ var
 begin
   Result := Default(TWebClass);
   Make := T;
+  if T.Kind = tyRecord then
+    Make := nil;
   Elem := ListElem(T);
   Result.IsList := Elem <> nil;
   Result.IsStream := IsStream(T);
@@ -2655,6 +2680,10 @@ begin
     else
       Result.Why := Format('more than one class implements %s (%s, %s)', [T.Title, Cands[0].Title, Cands[1].Title]);
   end;
+  if T.Kind = tyRecord then
+    Pass := 'var V: _C'
+  else
+    Pass := 'V: _C';
   if Make <> nil then
     if not CanCreate(Make, Result.Why) then
       Make := nil;
@@ -2674,9 +2703,9 @@ begin
       'else begin if N >= 0 then V.Size := N; V.Position := 0; end; end;' + sLineBreak
   else
     Text := 'type _J = record' + sLineBreak + Fields + 'end;' + sLineBreak +
-      'procedure _Get(V: _C; var R: _J); begin' + sLineBreak + Reads + 'end;' + sLineBreak;
+      'procedure _Get(' + Pass + '; var R: _J); begin' + sLineBreak + Reads + 'end;' + sLineBreak;
   if not Result.IsStream and (Writes <> '') then
-    Text := Text + 'procedure _Set(V: _C; const R: _J; I: Integer); begin case I of' + sLineBreak + Writes +
+    Text := Text + 'procedure _Set(' + Pass + '; const R: _J; I: Integer); begin case I of' + sLineBreak + Writes +
       'end; end;' + sLineBreak;
   if Make <> nil then
   begin
@@ -3500,7 +3529,7 @@ end;
 /// JavaScript'in görebileceği üye (bkz. WebClass)
 procedure TParser.Show(T: TType; S: TSym);
 begin
-  if FPrivate or FUnit.IsLib or not (T.Kind in [tyClass, tyIntf]) then
+  if FPrivate or FUnit.IsLib or not (T.Kind in [tyClass, tyIntf, tyRecord]) then
     Exit;
   if T.Shown = nil then
     T.Shown := TList<TSym>.Create;

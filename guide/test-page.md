@@ -9,7 +9,7 @@ With "Create the test page" turned on in WASM Settings, the build writes `Projec
 - The result is shown with its duration.
 - The JSON of a result can be pasted back as a parameter.
 - "Copy as JavaScript" gives the code of the call.
-- Entered values are remembered after a reload, except chosen files. Reset clears them.
+- Entered values are remembered after a reload, except chosen files. Reset clears them. After a new build, remembered fields that the type no longer has are dropped, and the page says which.
 
 Models and Enums in the tree describe the types your library exchanges.
 
