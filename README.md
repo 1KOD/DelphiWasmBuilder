@@ -3,10 +3,17 @@
 [![Live benchmark](https://img.shields.io/badge/Live_benchmark-open-1b3fd8?style=for-the-badge&logo=webassembly&logoColor=white)](https://1kod.github.io/DelphiWasmBuilder/)
 [![Feature demo](https://img.shields.io/badge/Feature_demo-open-b3202f?style=for-the-badge&logo=delphi&logoColor=white)](https://1kod.github.io/DelphiWasmBuilder/demo.html)
 [![Download](https://img.shields.io/badge/Download-setup-2ea043?style=for-the-badge)](https://github.com/1KOD/DelphiWasmBuilder/releases/latest)
+[![Video](https://img.shields.io/badge/Video-90_seconds-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/TnE08XtOuQg)
 
 Compile Delphi (Object Pascal) code to WebAssembly. The same `.pas` file runs in your desktop program and in the browser.
 
 WasmBuilder is a compiler of its own plus a Delphi IDE add-in. It writes `.wasm` directly: no LLVM and no Free Pascal.
+
+## Watch
+
+[![DelphiWasmBuilder in 90 seconds](https://img.youtube.com/vi/TnE08XtOuQg/maxresdefault.jpg)](https://youtu.be/TnE08XtOuQg)
+
+A 90-second video: Delphi code compiled to WebAssembly and called from the browser.
 
 ## Try it in your browser
 
